@@ -237,6 +237,19 @@ static void show_at_pointer(void) {
     wl_surface_commit(surface); // drawn once configured
 }
 
+// Some apps (Chrome, until the caret first moves) report an empty rectangle instead of the caret's position.
+// The popup would land in the window's corner, so use the pointer instead.
+static void popup_rectangle(void *data, struct zwp_input_popup_surface_v2 *p, int32_t x, int32_t y, int32_t w, int32_t h) {
+    (void)data, (void)p, (void)x, (void)y;
+    if (w || h)
+        return;
+    int64_t since = shown_at;
+    hide();
+    shown_at = since;
+    show_at_pointer();
+}
+static const struct zwp_input_popup_surface_v2_listener popup_listener = {popup_rectangle};
+
 static void show(void) {
     hide();
     shown_at = now_ms();
@@ -244,6 +257,7 @@ static void show(void) {
     if (im_active && window_focused()) {
         create_surface();
         popup = zwp_input_method_v2_get_input_popup_surface(im, surface);
+        zwp_input_popup_surface_v2_add_listener(popup, &popup_listener, NULL);
         draw(1);
     } else {
         show_at_pointer();
